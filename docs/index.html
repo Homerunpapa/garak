@@ -99,7 +99,7 @@ function load(j){
   items=j.items.map(({n,u,c,g,h})=>{
     const m=u.match(/^([\d.]+)(키로|그람)/),kg=m?(m[2]==='키로'?+m[1]:m[1]/1000):0,now=h.at(-1),prev=h.at(-2)??null;
     const flat=h.length>=7&&h.every(v=>v===now);
-    return{id:n+'|'+u,n,u:u.replace('키로','kg ').replace('그람','g ').trim(),cat:c,g,hist:h,kg,now,flat,diff:prev===null?null:now-prev,pct:prev?(now/prev-1)*100:0};
+    return{id:n+'|'+u,n,u:unit(u),cat:c,g,hist:h,kg,now,flat,diff:prev===null?null:now-prev,pct:prev?(now/prev-1)*100:0};
   });
   const d=dt(DAYS.at(-1)),old=(Date.now()-d)/864e5;
   $('date').textContent=`${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일 경매, 상 등급 평균가`;
@@ -107,9 +107,13 @@ function load(j){
   $('warn').hidden=old<4;
   $('warn').textContent=`${d.getMonth()+1}월 ${d.getDate()}일 이후 새 시세가 없습니다. 연휴가 아니라면 갱신이 멈춘 것일 수 있습니다.`;
 }
-const START=['대파|1키로단','양파|15키로','청양고추|10키로상자','부추|500그람단','깐마늘 대서|20키로','깻잎|100속','무|20키로상자','배추|10키로망대'];
+// 매장에서 쓰는 기본 품목. 품목명|단위, 화면에 이 순서대로 나온다
+const START=['대파|1키로단','양파|15키로','부추|500그람단','청양고추|10키로상자','홍고추|10키로상자','양배추|8키로망대','새송이버섯|2키로상자','느타리버섯|2키로상자','깻잎|100속'];
+// 다른 이름으로 검색해도 찾아 준다
+const ALIAS={'느타리버섯':'애느타리버섯'};
+const unit=u=>u.replace('키로','kg ').replace('그람','g ').trim();
 let fav=START,tab='fav',cat='전체',open='대파|1키로단';
-try{const s=JSON.parse(localStorage.getItem('garak-fav'));if(Array.isArray(s))fav=s}catch{}
+try{const s=JSON.parse(localStorage.getItem('garak-fav2'));if(Array.isArray(s))fav=s}catch{}
 const TABS=[['fav','내 품목'],['all','전체'],['up','오른 순'],['down','내린 순']];
 const cls=d=>d>0?'up':d<0?'down':'';
 const chg=i=>i.flat?'변동 없음':i.diff===null?'전일 가격 없음':i.diff?`${i.diff>0?'▲':'▼'} ${won(Math.abs(i.diff))} (${Math.abs(i.pct).toFixed(1)}%)`:'전일과 같음';
@@ -135,12 +139,12 @@ function draw(){
   $('cats').hidden=!!q||tab!=='all';
   $('cats').innerHTML=['전체',...new Set(items.map(i=>i.cat))].map(c=>`<button data-cat="${c}" aria-pressed="${cat===c}">${c}</button>`).join('');
   let r,h;
-  if(q){r=items.filter(i=>i.n.replace(/\s/g,'').includes(q));h=`검색 결과 ${r.length}건`}
-  else if(tab==='fav'){r=fav.map(f=>items.find(i=>i.id===f)).filter(Boolean);h='별을 누르면 내 품목에 넣거나 뺄 수 있습니다.'}
+  if(q){r=items.filter(i=>(i.n+' '+(ALIAS[i.n]||'')).replace(/ /g,'').includes(q));h=`검색 결과 ${r.length}건`}
+  else if(tab==='fav'){r=fav.map(f=>items.find(i=>i.id===f)||{id:f,n:f.split('|')[0],u:unit(f.split('|')[1]||''),none:true});h='별을 누르면 내 품목에 넣거나 뺄 수 있습니다.'}
   else if(tab==='all'){r=items.filter(i=>!i.flat&&(cat==='전체'||i.cat===cat));h=`${r.length}개 품목·단위. 변동 없는 품목은 검색하면 나옵니다.`}
   else{const s=tab==='up'?1:-1;r=items.filter(i=>i.diff*s>0).sort((a,b)=>(b.pct-a.pct)*s).slice(0,20);h=`직전 거래일${DAYS.length>1?'('+md(DAYS.at(-2))+')':''}보다 많이 ${s>0?'오른':'내린'} ${r.length}개`}
   $('hint').textContent=h;
-  $('list').innerHTML=r.map(i=>`<li><div class="row"><button class="st" data-f="${esc(i.id)}" aria-pressed="${fav.includes(i.id)}" aria-label="${esc(i.n+' '+i.u)} 내 품목">${star(fav.includes(i.id))}</button>
+  $('list').innerHTML=r.map(i=>i.none?`<li><div class="row"><button class="st" data-f="${esc(i.id)}" aria-pressed="true" aria-label="${esc(i.n+' '+i.u)} 내 품목">${star(true)}</button><div class="open"><span><span class="n">${esc(i.n)}</span><span class="u">${esc(i.u)}</span></span><span class="p c">최근 시세 없음</span></div></div></li>`:`<li><div class="row"><button class="st" data-f="${esc(i.id)}" aria-pressed="${fav.includes(i.id)}" aria-label="${esc(i.n+' '+i.u)} 내 품목">${star(fav.includes(i.id))}</button>
 <button class="open" data-o="${esc(i.id)}" aria-expanded="${open===i.id}"><span><span class="n">${esc(i.n)}</span><span class="u">${esc(i.u)}</span></span><span class="p"><b>${won(i.now)}원</b><span class="c ${cls(i.diff)}">${chg(i)}</span></span></button></div>${open===i.id?detail(i):''}</li>`).join('')
   ||`<li class="none">${q?'찾는 품목이 없습니다. 다른 이름으로 검색해 보세요.':'아직 고른 품목이 없습니다. 전체 탭에서 별을 눌러 추가하세요.'}</li>`;
   document.querySelectorAll('svg[data-c]').forEach(s=>s.innerHTML=chart(items.find(i=>i.id===s.dataset.c),s.clientWidth));
@@ -151,7 +155,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.t){tab=d.t;$('q').value='';open='';scrollTo(0,Math.min(scrollY,document.querySelector('header').offsetHeight))}
   else if(d.cat){cat=d.cat;open=''}
-  else if(d.f){fav=fav.includes(d.f)?fav.filter(f=>f!==d.f):[...fav,d.f];try{localStorage.setItem('garak-fav',JSON.stringify(fav))}catch{}}
+  else if(d.f){fav=fav.includes(d.f)?fav.filter(f=>f!==d.f):[...fav,d.f];try{localStorage.setItem('garak-fav2',JSON.stringify(fav))}catch{}}
   else if(d.o)open=open===d.o?'':d.o;
   const x=$('cats').scrollLeft;draw();$('cats').scrollLeft=x;
   const k=d.t?'t':d.cat?'cat':d.f?'f':'o';
