@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>오늘의 가락시세</title>
+<meta name="description" content="가락시장 채소 경매 시세를 매일 확인합니다.">
+<meta name="theme-color" content="#0d5234">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1712);--ink:light-dark(#14241b,#eaf3ec);--sub:light-dark(#55665b,#a3b5a9);--line:light-dark(#dde5df,#25372d);--head:light-dark(#0d5234,#0a3d27);--soft:light-dark(#eff6ea,#15261c);--up:light-dark(#c9261c,#ff8075);--down:light-dark(#1b5bc4,#82b2ff);--star:light-dark(#b56a00,#ffc14d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;word-break:keep-all}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
+:focus-visible{outline:3px solid var(--star);outline-offset:-3px}
+.w{max-width:720px;margin:0 auto;padding-inline:16px}
+.up{color:var(--up)}.down{color:var(--down)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--head);color:#fff;padding:22px 0 20px}
+h1{font:400 36px/1.05 "Do Hyeon","IBM Plex Sans KR",sans-serif;margin:0}
+header p{margin:6px 0 0;color:#d3e8d9;font-size:15px}
+.sum{display:flex;gap:28px;margin-top:16px}
+.sum b{display:block;font:400 32px/1.1 "Do Hyeon","IBM Plex Sans KR",sans-serif}
+.sum span{font-size:14px;color:#d3e8d9}
+</style>
+<header><div class="w">
+<h1>오늘의 가락시세</h1>
+<p id="date">시세를 불러오는 중입니다</p>
+<div class="sum" id="sum"></div>
+</div></header>
+<style>
+.bar{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding-top:12px}
+#q{width:100%;height:48px;border:2px solid var(--head);border-radius:10px;background:var(--bg);padding:0 14px;font-size:17px}
+#tabs{display:grid;grid-template-columns:repeat(4,1fr);margin-top:6px}
+#tabs button{height:48px;font-weight:500;color:var(--sub);border-bottom:3px solid transparent;padding:0}
+#tabs [aria-pressed=true]{color:var(--ink);font-weight:700;border-color:var(--ink)}
+#cats{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px}
+#cats[hidden]{display:none}
+#cats button{flex:none;height:44px;padding:0 16px;border-radius:22px;background:var(--soft)}
+#cats [aria-pressed=true]{background:var(--head);color:#fff}
+</style>
+<div class="bar"><div class="w">
+<input id="q" type="search" placeholder="품목 검색 (예: 대파, 청양고추)" aria-label="품목 검색" autocomplete="off">
+<div id="tabs"></div>
+</div></div>
+<main class="w">
+<p id="warn" role="status" hidden></p>
+<div id="cats" hidden></div>
+<style>
+#warn{background:var(--soft);border-radius:10px;padding:12px 14px;margin:14px 0 0;font-weight:500}
+#hint{color:var(--sub);font-size:14px;margin:12px 0 4px}
+ul{list-style:none;margin:0;padding:0}
+li{border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center}
+.st{width:44px;height:60px;padding:0;color:var(--star)}
+.st svg{display:block;margin-left:4px}
+.open{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;padding:12px 0;width:100%}
+.n{font-weight:700;font-size:18px;line-height:1.3;display:block}
+.u,.c{font-size:14px;display:block;color:var(--sub)}
+.p{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.p b{font-size:20px;line-height:1.3}.c.up{color:var(--up)}.c.down{color:var(--down)}
+.d{background:var(--soft);border-radius:12px;padding:14px;margin-bottom:14px}
+.d p{margin:0 0 6px;font-size:14px;color:var(--sub)}
+.d svg{display:block;width:100%;height:132px}
+.g{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px;text-align:center;font-variant-numeric:tabular-nums}
+.g span{display:block;font-size:14px;color:var(--sub)}
+.g b{font-size:15px}
+.none{padding:36px 0;color:var(--sub)}
+footer{padding:22px 0 40px;font-size:14px;color:var(--sub)}
+footer p{margin:0 0 8px}footer a{color:inherit}
+</style>
+<p id="hint"></p>
+<ul id="list"></ul>
+<footer>
+<p id="upd"></p>
+<p>홈 화면에 추가하면 앱처럼 열 수 있습니다. 아이폰은 사파리의 공유 버튼, 안드로이드는 크롬의 점 세 개 메뉴에서 '홈 화면에 추가'를 누르세요.</p>
+<p>도매 경매 평균가라서 매장 납품가와 다릅니다. '변동 없음' 표시는 7거래일 동안 값이 그대로인 품목으로, 새 거래가 없었을 수 있습니다.</p>
+<p>가격 출처: <a href="https://www.garak.co.kr/">서울시농수산식품공사</a></p>
+</footer>
+</main>
+<script>
+{
+const GR=['특','상','중','하'],WD='일월화수목금토';
+const $=i=>document.getElementById(i),won=n=>Math.round(n).toLocaleString('ko-KR');
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const dt=d=>new Date(+d.slice(0,4),d.slice(4,6)-1,+d.slice(6)),md=d=>+d.slice(4,6)+'/'+ +d.slice(6);
+let items=[],DAYS=[];
+function load(j){
+  DAYS=j.days;
+  items=j.items.map(({n,u,c,g,h})=>{
+    const m=u.match(/^([\d.]+)(키로|그람)/),kg=m?(m[2]==='키로'?+m[1]:m[1]/1000):0,now=h.at(-1),prev=h.at(-2)??null;
+    const flat=h.length>=7&&h.every(v=>v===now);
+    return{id:n+'|'+u,n,u:u.replace('키로','kg ').replace('그람','g ').trim(),cat:c,g,hist:h,kg,now,flat,diff:prev===null?null:now-prev,pct:prev?(now/prev-1)*100:0};
+  });
+  const d=dt(DAYS.at(-1)),old=(Date.now()-d)/864e5;
+  $('date').textContent=`${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일 경매, 상 등급 평균가`;
+  $('upd').textContent='마지막 갱신: '+new Date(j.updated).toLocaleString('ko-KR',{month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})+'. 휴장일에는 직전 거래일 가격이 보입니다.';
+  $('warn').hidden=old<4;
+  $('warn').textContent=`${d.getMonth()+1}월 ${d.getDate()}일 이후 새 시세가 없습니다. 연휴가 아니라면 갱신이 멈춘 것일 수 있습니다.`;
+}
+const START=['대파|1키로단','양파|15키로','청양고추|10키로상자','부추|500그람단','깐마늘 대서|20키로','깻잎|100속','무|20키로상자','배추|10키로망대'];
+let fav=START,tab='fav',cat='전체',open='대파|1키로단';
+try{const s=JSON.parse(localStorage.getItem('garak-fav'));if(Array.isArray(s))fav=s}catch{}
+const TABS=[['fav','내 품목'],['all','전체'],['up','오른 순'],['down','내린 순']];
+const cls=d=>d>0?'up':d<0?'down':'';
+const chg=i=>i.flat?'변동 없음':i.diff===null?'전일 가격 없음':i.diff?`${i.diff>0?'▲':'▼'} ${won(Math.abs(i.diff))} (${Math.abs(i.pct).toFixed(1)}%)`:'전일과 같음';
+const star=on=>`<svg width="26" height="26" viewBox="0 0 24 24" fill="${on?'currentColor':'none'}" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.2 6.4 20.3l1.2-6.3L3 9.6l6.3-.8z"/></svg>`;
+function chart(i,w){
+  const N=i.hist.length-1,P=i.hist.map((v,k)=>({v,k})).filter(p=>p.v!==null),V=P.map(p=>p.v),lo=Math.min(...V),hi=Math.max(...V);
+  const x=k=>N?24+k*(w-48)/N:w/2,y=v=>hi===lo?60:92-(v-lo)/(hi-lo)*64,L=P.find(p=>p.v===lo).k,H=P.find(p=>p.v===hi).k,show=new Set([L,H,N]);
+  if(w<520&&N>1)show.delete(N-1); // 오늘 가격과 글자가 겹치지 않게
+  return `<polyline points="${P.map(p=>x(p.k)+','+y(p.v)).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/>`+
+    P.map(({v,k})=>`<circle cx="${x(k)}" cy="${y(v)}" r="${k===N?5:3}" fill="var(--ink)"/>`+(show.has(k)?`<text x="${N&&k===0?4:N&&k===N?w-4:x(k)}" y="${y(v)+(k===L&&hi!==lo?18:-9)}" text-anchor="${N&&k===0?'start':N&&k===N?'end':'middle'}" font-size="13" font-weight="700" fill="var(--ink)">${won(v)}</text>`:'')).join('')+
+    DAYS.map((d,k)=>`<text x="${x(k)}" y="126" text-anchor="middle" font-size="13" fill="var(--sub)">${k?+d.slice(6):md(d)}</text>`).join('');
+}
+function detail(i){
+  const f=i.hist.findIndex(v=>v!==null),wk=(i.now/i.hist[f]-1)*100;
+  return `<div class="d"><p>상 등급 ${DAYS.length}거래일 추이. ${md(DAYS[f])}보다 <b class="${cls(wk)}">${Math.abs(wk)<.05?'변동 없음':Math.abs(wk).toFixed(1)+'% '+(wk>0?'올랐습니다':'내렸습니다')}</b></p>
+<svg data-c="${esc(i.id)}" role="img" aria-label="${esc(i.n)} 거래일별 가격: ${i.hist.map(v=>v===null?'없음':won(v)).join(', ')}원"></svg>
+<div class="g">${GR.map((g,k)=>`<div><span>${g}</span><b>${i.g[k]?won(i.g[k]):'없음'}</b></div>`).join('')}</div>
+${i.kg&&i.kg!==1?`<p style="margin:12px 0 0">상 등급 1kg당 약 <b style="color:var(--ink)">${won(i.now/i.kg)}원</b></p>`:''}</div>`;
+}
+function draw(){
+  const q=$('q').value.replace(/\s/g,'');
+  $('tabs').innerHTML=TABS.map(([k,t])=>`<button id="t-${k}" data-t="${k}" aria-pressed="${!q&&tab===k}">${t}</button>`).join('');
+  $('cats').hidden=!!q||tab!=='all';
+  $('cats').innerHTML=['전체',...new Set(items.map(i=>i.cat))].map(c=>`<button data-cat="${c}" aria-pressed="${cat===c}">${c}</button>`).join('');
+  let r,h;
+  if(q){r=items.filter(i=>i.n.replace(/\s/g,'').includes(q));h=`검색 결과 ${r.length}건`}
+  else if(tab==='fav'){r=fav.map(f=>items.find(i=>i.id===f)).filter(Boolean);h='별을 누르면 내 품목에 넣거나 뺄 수 있습니다.'}
+  else if(tab==='all'){r=items.filter(i=>!i.flat&&(cat==='전체'||i.cat===cat));h=`${r.length}개 품목·단위. 변동 없는 품목은 검색하면 나옵니다.`}
+  else{const s=tab==='up'?1:-1;r=items.filter(i=>i.diff*s>0).sort((a,b)=>(b.pct-a.pct)*s).slice(0,20);h=`직전 거래일${DAYS.length>1?'('+md(DAYS.at(-2))+')':''}보다 많이 ${s>0?'오른':'내린'} ${r.length}개`}
+  $('hint').textContent=h;
+  $('list').innerHTML=r.map(i=>`<li><div class="row"><button class="st" data-f="${esc(i.id)}" aria-pressed="${fav.includes(i.id)}" aria-label="${esc(i.n+' '+i.u)} 내 품목">${star(fav.includes(i.id))}</button>
+<button class="open" data-o="${esc(i.id)}" aria-expanded="${open===i.id}"><span><span class="n">${esc(i.n)}</span><span class="u">${esc(i.u)}</span></span><span class="p"><b>${won(i.now)}원</b><span class="c ${cls(i.diff)}">${chg(i)}</span></span></button></div>${open===i.id?detail(i):''}</li>`).join('')
+  ||`<li class="none">${q?'찾는 품목이 없습니다. 다른 이름으로 검색해 보세요.':'아직 고른 품목이 없습니다. 전체 탭에서 별을 눌러 추가하세요.'}</li>`;
+  document.querySelectorAll('svg[data-c]').forEach(s=>s.innerHTML=chart(items.find(i=>i.id===s.dataset.c),s.clientWidth));
+  const m=items.filter(i=>fav.includes(i.id)),c=s=>m.filter(i=>Math.sign(i.diff)===s).length;
+  $('sum').innerHTML=[['내 품목 중 오름',c(1)],['내림',c(-1)],['전일과 같음',c(0)]].map(([t,n])=>`<div><b>${n}개</b><span>${t}</span></div>`).join('');
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.t){tab=d.t;$('q').value='';open='';scrollTo(0,Math.min(scrollY,document.querySelector('header').offsetHeight))}
+  else if(d.cat){cat=d.cat;open=''}
+  else if(d.f){fav=fav.includes(d.f)?fav.filter(f=>f!==d.f):[...fav,d.f];try{localStorage.setItem('garak-fav',JSON.stringify(fav))}catch{}}
+  else if(d.o)open=open===d.o?'':d.o;
+  const x=$('cats').scrollLeft;draw();$('cats').scrollLeft=x;
+  const k=d.t?'t':d.cat?'cat':d.f?'f':'o';
+  [...document.querySelectorAll(`[data-${k}]`)].find(n=>n.dataset[k]===d[k])?.focus({preventScroll:true});
+});
+$('q').addEventListener('input',()=>{open='';draw()});
+let lastW=innerWidth;addEventListener('resize',()=>{if(innerWidth!==lastW){lastW=innerWidth;draw()}});
+const get=()=>fetch('prices.json?t='+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{load(j);draw()});
+get().catch(()=>{$('date').textContent='시세를 불러오지 못했습니다';$('warn').hidden=false;$('warn').textContent='인터넷 연결을 확인하고 다시 열어 주세요.'});
+// 앱을 켜 둔 채 다시 보면 새 시세를 확인한다
+let last=Date.now();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-last>6e5){last=Date.now();get().catch(()=>{})}});
+navigator.serviceWorker?.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
