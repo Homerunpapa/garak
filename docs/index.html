@@ -68,6 +68,11 @@ h1{font-size:29px;line-height:1.15;margin:0}
 #q{flex:1;height:100%;border:0;background:none;font-size:17px;outline:0}
 .find label:focus-within{box-shadow:0 0 0 2px var(--ink)}
 #cats{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}
+#catw{position:relative}
+.mv{display:none;position:absolute;top:4px;width:48px;height:44px;border-radius:12px;background:rgba(255,255,255,.78);box-shadow:0 0 0 1px rgba(31,36,33,.1),0 2px 8px rgba(31,36,33,.14);place-items:center}
+.mv:hover{background:rgba(255,255,255,.96)}
+#mvl{left:0}#mvr{right:0}
+@media(any-pointer:fine){.mv{display:grid}}
 #cats button{flex:none;height:44px;padding:0 15px;border-radius:12px;background:var(--soft);font-size:15px}
 #cats [aria-pressed=true]{background:var(--ink);color:#fff;font-weight:600}
 #warn{background:#f6efd9;border-radius:12px;padding:12px 16px;margin:4px 0 8px}
@@ -90,7 +95,7 @@ footer p{margin:0 0 8px}footer a{color:inherit}
 </style>
 <div class="find"><div class="w"><label for="q"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#666d67" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><input id="q" type="search" placeholder="품목 검색" aria-label="품목 검색" autocomplete="off"></label></div></div>
 <main class="w">
-<div id="cats" hidden></div>
+<div id="catw" hidden><div id="cats"></div><button class="mv mvl" id="mvl" aria-label="이전 분류 보기" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button class="mv mvr" id="mvr" aria-label="다음 분류 보기" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
 <p id="warn" role="status" hidden></p>
 <div class="top"><h2 id="h"></h2><p id="hint"></p></div>
 <div id="list"></div>
@@ -198,10 +203,12 @@ ${i.kg&&i.kg!==1?`<p class="kg">상 등급 1kg당 약 <b>${won(i.now/i.kg)}원</
   if(!s.open)s.showModal();
   if(!i.none)$('ch').innerHTML=chart(i,$('ch').clientWidth);
 }
+// 옆으로 더 볼 분류가 있을 때만 화살표를 보여 준다
+function arrows(){const c=$('cats');$('mvl').hidden=c.scrollLeft<4;$('mvr').hidden=c.scrollLeft+c.clientWidth>c.scrollWidth-4}
 function draw(){
   const q=$('q').value.replace(/\s/g,'');
   $('tabs').innerHTML=TABS.map(([k,t,s])=>`<button data-t="${k}" aria-pressed="${!q&&tab===k}">${s}${t}</button>`).join('');
-  $('cats').hidden=!!q||tab!=='all';
+  $('catw').hidden=!!q||tab!=='all';
   $('cats').innerHTML=['전체',...new Set(items.map(i=>i.cat))].map(c=>`<button data-cat="${esc(c)}" aria-pressed="${cat===c}">${esc(c)}</button>`).join('');
   let r,h,t;const grid=!q&&tab==='fav';
   if(q){r=items.filter(i=>(i.n+' '+(ALIAS[i.n]||'')).replace(/ /g,'').includes(q));t='검색 결과';h=`${r.length}개`}
@@ -217,16 +224,18 @@ function draw(){
 document.addEventListener('click',e=>{
   if(e.target===$('sheet'))return $('sheet').close();
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(b.id==='mvl'||b.id==='mvr'){const c=$('cats');return c.scrollBy({left:(b.id==='mvr'?1:-1)*c.clientWidth*.7,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
   if(b.id==='x')return $('sheet').close();
   if(b.id==='fv'){fav=fav.includes(cur)?fav.filter(f=>f!==cur):[...fav,cur];try{localStorage.setItem('garak-fav2',JSON.stringify(fav))}catch{}draw();sheet();$('fv').focus();return}
   if(d.o){cur=d.o;return sheet()}
   if(d.t){tab=d.t;$('q').value='';scrollTo(0,Math.min(scrollY,document.querySelector('header').offsetHeight))}
   else if(d.cat)cat=d.cat;
-  const x=$('cats').scrollLeft;draw();$('cats').scrollLeft=x;
+  const x=$('cats').scrollLeft;draw();$('cats').scrollLeft=x;arrows();
   const k=d.t?'t':'cat';[...document.querySelectorAll(`[data-${k}]`)].find(n=>n.dataset[k]===d[k])?.focus({preventScroll:true});
 });
 $('sheet').addEventListener('close',()=>[...document.querySelectorAll('[data-o]')].find(n=>n.dataset.o===cur)?.focus({preventScroll:true}));
-$('q').addEventListener('input',draw);
+$('q').addEventListener('input',()=>{draw();arrows()});
+$('cats').addEventListener('scroll',arrows,{passive:true});addEventListener('resize',arrows);
 const get=()=>fetch('prices.json?t='+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{load(j);draw()});
 get().catch(()=>{$('date').textContent='시세를 불러오지 못했습니다';$('warn').hidden=false;$('warn').textContent='인터넷 연결을 확인하고 다시 열어 주세요.'});
 // 앱을 켜 둔 채 다시 보면 새 시세를 확인한다
