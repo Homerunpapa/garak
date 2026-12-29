@@ -19,6 +19,9 @@ SHOW, KEEP, MAX_PAGES, MIN_ITEMS = 7, 60, 600, 50
 GRADES = '특상중하'
 UNIT = re.compile(r'^\d*\.?\d+\s*(키로|그람|개|속|단|kg|g)', re.I)
 WAIT = float(os.environ.get('GARAK_WAIT', '0.3'))
+BIG = 2000              # 한 번에 받아 볼 줄 수
+LIMIT = 40 * 60         # 이 시간(초)을 넘기면 받은 날까지만 반영하고 다음 실행에서 이어받는다
+START = time.monotonic()
 
 FRUIT = re.compile(r'수박|참외|딸기|멜론|사과|^배( |$)|복숭아|포도|감귤|만감|단감|^감( |$)|자두|대추$|살구|키위|매실|무화과|오디|블루베리|바나나|오렌지$|오렌지 (?!파프)|레몬|체리|망고|파인애플|자몽|석류|앵두|유자')
 CATS = [
@@ -121,22 +124,36 @@ def read_row(rec):
 
 
 def fetch_day(url, day, prev):
-    p, base = url
+    p, given = url
     d = datetime.strptime(day, '%Y%m%d')
-    last_year = (d - timedelta(days=365)).strftime('%Y%m%d')
-    base = {'pagesize': '10', 'd_cd': '2', 'p_pos_gubun': '1', **base,
-            'p_ymd': day, 'p_jymd': prev, 'p_jjymd': last_year, 'pum_nm': ''}
-    items, seen, unread, tags = {}, set(), 0, None
-    for page in range(1, MAX_PAGES + 1):
-        q = urllib.parse.urlencode({**base, 'pageidx': str(page)})
+    base = {'pagesize': '10', 'd_cd': '2', 'p_pos_gubun': '1', **given,
+            'p_ymd': day, 'p_jymd': prev, 'p_jjymd': (d - timedelta(days=365)).strftime('%Y%m%d'), 'pum_nm': ''}
+
+    def page(size, idx):
+        if time.monotonic() - START > LIMIT:
+            raise Stop('시간이 오래 걸려 여기까지만 반영합니다. 다음 실행에서 이어받습니다.')
+        q = urllib.parse.urlencode({**base, 'pagesize': size, 'pageidx': str(idx)})
         recs = records(get(urllib.parse.urlunsplit((p.scheme, p.netloc, p.path, q, ''))))
+        rows = [read_row(x) for x in recs]
+        if len(recs) > 1 and not any(rows):
+            raise Stop('응답 항목 순서가 안내와 다릅니다. 항목 이름: ' + ', '.join(k for k, _ in recs[0]))
+        return [x for x in rows if x]
+
+    # 하루치를 한 번에 받아 보고, 서버가 줄 수를 제한하면 원래 크기로 나눠 받는다
+    size = str(BIG)
+    try:
+        first = page(size, 1)
+    except Stop:
+        if time.monotonic() - START > LIMIT:
+            raise
+        first = []
+    if len(first) < 400:
+        size = base['pagesize']
+        first = page(size, 1)
+    items, seen, rows = {}, set(), first
+    for idx in range(2, MAX_PAGES + 2):
         fresh = False
-        for rec in recs:
-            row = read_row(rec)
-            if not row:
-                unread, tags = unread + 1, [k for k, _ in rec]
-                continue
-            name, unit, grade, price = row
+        for name, unit, grade, price in rows:
             if (name, unit, grade) in seen:
                 continue
             seen.add((name, unit, grade))
@@ -144,13 +161,10 @@ def fetch_day(url, day, prev):
             if price > 0:
                 items.setdefault(f'{name}|{unit}', {})[grade] = price
         if not fresh:
-            break
+            return items
         time.sleep(WAIT)
-    else:
-        raise Stop('페이지가 너무 많아 중단했습니다.')
-    if not seen and unread > 1:
-        raise Stop('응답 항목 순서가 안내와 다릅니다. 항목 이름: ' + ', '.join(tags))
-    return items
+        rows = page(size, idx)
+    raise Stop('페이지가 너무 많아 중단했습니다.')
 
 
 def saved():
@@ -244,6 +258,7 @@ def main(now=None):
 
 
 if __name__ == '__main__':
+    sys.stdout.reconfigure(line_buffering=True)  # 진행 상황을 바로 보여 준다
     try:
         main()
     except Stop as e:

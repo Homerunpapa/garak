@@ -16,7 +16,7 @@ permissions:
   pages: write
   id-token: write
 concurrency:
-  group: garak
+  group: garak-update
 jobs:
   update:
     runs-on: ubuntu-latest
@@ -44,7 +44,7 @@ jobs:
           git config user.email garak-bot@users.noreply.github.com
           git add docs/prices.json
           if [ -d data ]; then git add -A data; fi
-          git diff --cached --quiet || (git commit -qm "시세 갱신" && git push -q)
+          git diff --cached --quiet || (git commit -qm "시세 갱신" && git pull -q --rebase && git push -q)
       - uses: actions/upload-pages-artifact@v3
         if: ${{ !inputs.check }}
         with:

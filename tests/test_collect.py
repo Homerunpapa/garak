@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 os.environ.update(GARAK_WAIT='0', GARAK_TEST='1')
 import collect
 
-NAMES = ['대파(일반)|1키로단', '양파|15키로', '사과 부사|10키로상자', '무순|.5키로', '다발무|1000키로'] + [f'나물{i}|4키로상자' for i in range(60)]
+NAMES = ['대파(일반)|1키로단', '양파|15키로', '사과 부사|10키로상자', '무순|.5키로', '다발무|1000키로'] + [f'나물{i}|4키로상자' for i in range(110)]
 MODE = {}
 
 
@@ -28,8 +28,10 @@ class H(BaseHTTPRequestHandler):
         MODE.setdefault('prev', {})[q['p_ymd']] = q['p_jymd']
         if MODE.get('down') == q['p_ymd']:
             return self.send_error(500)
-        i = (int(q['pageidx']) - 1) * 10
-        page = rows(q['p_ymd'])[i:i + 10]
+        MODE['calls'] = MODE.get('calls', 0) + 1
+        size = min(int(q['pagesize']), MODE.get('cap', 10))
+        i = (int(q['pageidx']) - 1) * int(q['pagesize'])  # 줄 수 제한이 있어도 건너뛰는 폭은 요청값을 따르는 까다로운 경우
+        page = rows(q['p_ymd'])[i:i + size]
         if MODE.get('html'): b = '<html><body>승인되지 않은 요청<br></body></html>'
         elif MODE.get('json'): b = json.dumps({'resultData': [{f'F{n}': v for n, v in enumerate(r)} for r in page]})
         else: b = '<lists>' + ''.join('<list>' + ''.join(f'<F{n}>{escape(v)}</F{n}>' for n, v in enumerate(r)) + '</list>' for r in page) + '</lists>'
@@ -67,6 +69,19 @@ class T(unittest.TestCase):
         self.assertEqual(by['대파']['g'], [1240, 1235, 1230, 1225]); self.assertEqual(by['대파']['h'][-2:], [1225, 1235])
         self.assertEqual(by['무순']['u'], '0.5키로'); self.assertNotIn('사과 부사', by); self.assertNotIn('다발무', by)
         self.assertEqual(MODE['prev']['20261221'], '20261219')
+
+    def test_big_page_is_fast_and_same(self):
+        self.run_at(24); slow, n = self.out()['items'], MODE['calls']
+        self.setUp(); MODE['cap'] = 5000; self.run_at(24)
+        self.assertEqual(self.out()['items'], slow); self.assertLess(MODE['calls'], n / 5)
+
+    def test_time_limit_keeps_received_days(self):
+        self.run_at(23); old = collect.LIMIT
+        try:
+            collect.LIMIT = -1
+            with self.assertRaises(collect.Stop): self.run_at(24)
+        finally: collect.LIMIT = old
+        self.assertEqual(self.out()['days'][-1], '20261223')
 
     def test_json(self): MODE['json'] = 1; self.run_at(24); self.assertEqual(self.out()['days'][-1], '20261224')
 
